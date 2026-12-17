@@ -1,0 +1,2156 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="專注收入機" />
+  <title>專注收入機 / Focus Income Meter</title>
+  <!-- 字體：DSEG7 Classic (7段數碼管)、Noto Sans TC (工業標籤)、Share Tech Mono / JetBrains Mono (熱感紙收據) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Noto+Sans+TC:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/dseg@0.46.0/css/dseg.min.css" rel="stylesheet" />
+  <style>
+    /* =========================================================================
+       1. 基礎變數與重設
+       ========================================================================= */
+    :root {
+      --led-red: #ff2a2a;
+      --led-red-glow: rgba(255, 36, 36, 0.72);
+      --metal-light: #35373e;
+      --metal-mid: #1f2024;
+      --metal-dark: #141518;
+      --text-main: #f4f4f5;
+      --text-muted: #a1a1aa;
+      --font-sans: "Noto Sans TC", "PingFang HK", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-led: "DSEG7-Classic", "DSEG7 Classic", "Share Tech Mono", "JetBrains Mono", "Courier New", monospace;
+      --font-mono: "Share Tech Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      min-height: 100dvh;
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      overflow-x: hidden;
+      /* 深暖木紋桌面背景 */
+      background-color: #2b1d14;
+      background-image:
+        radial-gradient(ellipse at 50% 35%, rgba(130, 88, 56, 0.28) 0%, rgba(18, 11, 7, 0.9) 78%),
+        repeating-linear-gradient(
+          92deg,
+          rgba(0, 0, 0, 0.09) 0px,
+          rgba(0, 0, 0, 0.09) 2px,
+          transparent 2px,
+          transparent 15px
+        ),
+        repeating-linear-gradient(
+          180deg,
+          #3d271a 0px,
+          #332015 42px,
+          #2a1a11 86px,
+          #412b1c 132px
+        );
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 0);
+      background-size: 4px 4px;
+      z-index: 0;
+    }
+
+    button, input {
+      font-family: inherit;
+    }
+
+    button {
+      touch-action: manipulation;
+    }
+
+    /* =========================================================================
+       2. 頂部工具列
+       ========================================================================= */
+    .top-bar {
+      position: relative;
+      z-index: 20;
+      width: 100%;
+      max-width: 780px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      padding: 0 4px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand-tag {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: rgba(254, 243, 199, 0.85);
+      letter-spacing: 0.08em;
+      font-weight: 600;
+    }
+
+    .brand-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ef4444;
+      box-shadow: 0 0 8px #ef4444;
+      animation: dotPulse 1.8s infinite;
+    }
+
+    @keyframes dotPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 9999px;
+      background: rgba(0, 0, 0, 0.5);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #fffbeb;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .pill-btn:hover { background: rgba(0, 0, 0, 0.72); }
+    .pill-btn:active { transform: scale(0.97); }
+
+    /* =========================================================================
+       3. 主體包裝、熱感紙出紙口與右側機械旗標
+       ========================================================================= */
+    .meter-stage {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 780px;
+      padding-top: 40px;
+      padding-bottom: 24px;
+    }
+
+    .receipt-slot-area {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      z-index: 1;
+    }
+
+    .peek-receipt-btn {
+      width: 230px;
+      margin-bottom: -10px;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transform: translateY(0);
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .peek-receipt-btn.is-printing {
+      transform: translateY(-24px);
+    }
+
+    .thermal-paper {
+      position: relative;
+      background: linear-gradient(180deg, #faf9f5 0%, #eeece2 100%);
+      color: #1c1917;
+      font-family: var(--font-mono);
+      padding: 10px 12px 16px;
+      border-left: 1px solid #d6d3d1;
+      border-right: 1px solid #d6d3d1;
+      box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.45);
+      text-align: center;
+    }
+
+    .thermal-paper::before {
+      content: "";
+      position: absolute;
+      top: -8px;
+      left: -1px;
+      right: -1px;
+      height: 8px;
+      background-image:
+        linear-gradient(135deg, transparent 50%, #faf9f5 50%),
+        linear-gradient(225deg, transparent 50%, #faf9f5 50%);
+      background-size: 12px 8px;
+      background-repeat: repeat-x;
+    }
+
+    .peek-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #292524;
+    }
+
+    .peek-sub {
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      color: #57534e;
+      margin-top: 2px;
+    }
+
+    .chassis-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .side-knob {
+      width: 16px;
+      height: 52px;
+      background: repeating-linear-gradient(180deg, #2d2f34 0px, #191a1d 3px, #0d0e10 5px);
+      border: 1px solid #09090b;
+      box-shadow: inset 0 0 6px rgba(255, 255, 255, 0.08), 0 6px 14px rgba(0, 0, 0, 0.7);
+      flex-shrink: 0;
+    }
+
+    .side-knob-left { border-radius: 6px 0 0 6px; margin-right: -3px; }
+    .side-knob-right { border-radius: 0 6px 6px 0; margin-left: -3px; }
+
+    .meter-chassis {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      background: linear-gradient(160deg, var(--metal-light) 0%, var(--metal-mid) 36%, var(--metal-dark) 100%);
+      border: 2px solid #0c0d0f;
+      border-radius: 20px;
+      padding: 22px 24px 20px;
+      box-shadow:
+        0 30px 60px rgba(0, 0, 0, 0.78),
+        0 10px 22px rgba(0, 0, 0, 0.55),
+        inset 0 2px 1px rgba(255, 255, 255, 0.14),
+        inset 0 -4px 8px rgba(0, 0, 0, 0.75);
+    }
+
+    .printer-slot-bar {
+      width: 260px;
+      height: 12px;
+      margin: -24px auto 14px;
+      background: linear-gradient(180deg, #09090b 0%, #1c1d21 60%, #09090b 100%);
+      border-radius: 0 0 6px 6px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-top: none;
+      box-shadow: inset 0 4px 8px rgba(0, 0, 0, 0.95);
+    }
+
+    .screw {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #52555e, #1e2024 65%, #0c0d0f);
+      box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.2), 0 1px 2px rgba(0, 0, 0, 0.9);
+    }
+    .screw::before,
+    .screw::after {
+      content: "";
+      position: absolute;
+      background: #0d0e10;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(32deg);
+      border-radius: 1px;
+    }
+    .screw::before { width: 8px; height: 1.8px; }
+    .screw::after { width: 1.8px; height: 8px; }
+    .screw-tl { top: 12px; left: 12px; }
+    .screw-tr { top: 12px; right: 12px; }
+    .screw-bl { bottom: 12px; left: 12px; }
+    .screw-br { bottom: 12px; right: 12px; }
+
+    /* 右側機械旗標 */
+    .flag-mount {
+      position: relative;
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .flag-lever {
+      position: absolute;
+      left: 10px;
+      top: -28px;
+      display: flex;
+      align-items: center;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transform-origin: 0% 50%;
+      transition: transform 0.45s cubic-bezier(0.34, 1.4, 0.64, 1);
+      z-index: 5;
+    }
+
+    .flag-lever.is-vacant { transform: rotate(-42deg); }
+    .flag-lever.is-paused { transform: rotate(-18deg); }
+    .flag-lever.is-focusing { transform: rotate(8deg); }
+
+    .flag-rod {
+      width: 26px;
+      height: 10px;
+      background: linear-gradient(180deg, #e4e4e7 0%, #71717a 100%);
+      border-radius: 3px 0 0 3px;
+      box-shadow: 0 3px 6px rgba(0, 0, 0, 0.6);
+    }
+
+    .flag-plate {
+      margin-left: -4px;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      background: linear-gradient(145deg, #e11d24 0%, #991313 100%);
+      border: 3px solid #d4d4d8;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.16em;
+      white-space: nowrap;
+      box-shadow:
+        0 6px 16px rgba(0, 0, 0, 0.65),
+        inset 0 2px 3px rgba(255, 255, 255, 0.35),
+        inset 0 -2px 4px rgba(0, 0, 0, 0.4);
+    }
+
+    .meter-stand {
+      margin: 0 28px;
+      height: 22px;
+      background: linear-gradient(180deg, #111214 0%, #070709 100%);
+      border-radius: 0 0 16px 16px;
+      border-left: 1px solid #2a2c30;
+      border-right: 1px solid #2a2c30;
+      border-bottom: 2px solid #040405;
+      box-shadow: 0 18px 34px rgba(0, 0, 0, 0.8);
+    }
+
+    /* =========================================================================
+       4. 面板標題與 LED 顯示屏（無暗紅「8」底影）
+       ========================================================================= */
+    .meter-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 14px;
+      margin-bottom: 16px;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+    }
+
+    .title-line {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.35);
+      flex: 1;
+    }
+
+    .title-line-short { max-width: 32px; }
+
+    .meter-title {
+      font-size: clamp(18px, 3vw, 22px);
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      color: #f4f4f5;
+      line-height: 1.1;
+    }
+
+    .meter-subtitle {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      color: #d4d4d8;
+      margin-top: 3px;
+    }
+
+    .approval-info {
+      text-align: right;
+      font-size: 9px;
+      line-height: 1.35;
+      letter-spacing: 0.12em;
+      color: #a1a1aa;
+      flex-shrink: 0;
+    }
+
+    .approval-info strong { color: #e4e4e7; }
+
+    .label-with-lines {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #e4e4e7;
+      margin-bottom: 6px;
+      white-space: nowrap;
+    }
+    .label-with-lines::before,
+    .label-with-lines::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.35);
+    }
+
+    .small-label {
+      text-align: center;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #d4d4d8;
+      margin-bottom: 5px;
+    }
+
+    .led-row-main {
+      display: grid;
+      grid-template-columns: 7fr 5fr;
+      gap: 14px;
+      align-items: end;
+      margin-bottom: 14px;
+    }
+
+    .led-row-main > div {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      min-width: 0;
+    }
+
+    .led-row-sub {
+      display: grid;
+      grid-template-columns: 4fr 4.5fr 3.5fr;
+      gap: 12px;
+      align-items: end;
+      margin-bottom: 20px;
+    }
+
+    .led-glass {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      overflow: hidden;
+      border-radius: 10px;
+      border: 2px solid #09090b;
+      background:
+        linear-gradient(168deg, rgba(255, 255, 255, 0.065) 0%, rgba(255, 255, 255, 0.015) 42%, transparent 43%),
+        radial-gradient(ellipse at 50% 50%, #1e0808 0%, #0d0303 100%);
+      box-shadow:
+        inset 0 5px 14px rgba(0, 0, 0, 0.92),
+        inset 0 0 18px rgba(255, 25, 25, 0.1),
+        0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .led-box-large {
+      height: 98px;
+      min-height: 98px;
+      padding: 12px 16px;
+    }
+
+    .led-box-small {
+      min-height: 52px;
+      padding: 8px 10px;
+      justify-content: center;
+      width: 100%;
+    }
+
+    .rate-btn {
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+
+    .rate-btn:hover {
+      border-color: rgba(239, 68, 68, 0.6);
+    }
+
+    .led-digits {
+      font-family: var(--font-led);
+      font-weight: 700;
+      font-style: normal;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.06em;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .led-active {
+      position: relative;
+      z-index: 2;
+      color: var(--led-red);
+      text-shadow:
+        0 0 6px var(--led-red-glow),
+        0 0 14px rgba(255, 30, 30, 0.45),
+        0 0 26px rgba(255, 0, 0, 0.25);
+    }
+
+    .fare-size { font-size: clamp(32px, 7.2vw, 52px); }
+    .extra-size { font-size: clamp(28px, 6.2vw, 46px); }
+    .time-size { font-size: clamp(15px, 3.3vw, 24px); }
+    .rate-size { font-size: clamp(13px, 2.7vw, 20px); }
+
+    .rate-unit {
+      position: relative;
+      z-index: 2;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--led-red);
+      text-shadow: 0 0 6px var(--led-red-glow);
+      margin-left: 4px;
+    }
+
+    /* 經典彩色狀態燈牌 */
+    .status-badge {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 52px;
+      border-radius: 10px;
+      padding: 6px 8px;
+      text-align: center;
+    }
+
+    .status-zh {
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      line-height: 1.1;
+    }
+
+    .status-en {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      margin-top: 2px;
+      opacity: 0.92;
+    }
+
+    .status-vacant {
+      background: linear-gradient(180deg, #1d4e78 0%, #103250 100%);
+      border: 2px solid #3c7fb3;
+      color: #e6f4ff;
+      box-shadow: 0 0 12px rgba(45, 136, 212, 0.35), inset 0 1px 2px rgba(255, 255, 255, 0.25);
+    }
+
+    .status-focusing {
+      background: linear-gradient(180deg, #ff342e 0%, #c91212 100%);
+      border: 2px solid #ff8c87;
+      color: #ffffff;
+      animation: focusPulse 1.5s ease-in-out infinite;
+    }
+
+    .status-paused {
+      background: linear-gradient(180deg, #d98218 0%, #9c5308 100%);
+      border: 2px solid #ffbe66;
+      color: #fff7eb;
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.4), inset 0 1px 2px rgba(255, 255, 255, 0.25);
+    }
+
+    @keyframes focusPulse {
+      0%, 100% {
+        box-shadow: 0 0 14px rgba(255, 42, 42, 0.65), 0 0 28px rgba(255, 42, 42, 0.35), inset 0 1px 3px rgba(255, 255, 255, 0.35);
+      }
+      50% {
+        box-shadow: 0 0 22px rgba(255, 55, 55, 0.95), 0 0 42px rgba(255, 30, 30, 0.55), inset 0 1px 4px rgba(255, 255, 255, 0.55);
+      }
+    }
+
+    /* =========================================================================
+       5. 底部實體按鍵列
+       ========================================================================= */
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .main-buttons {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      flex: 1;
+      min-width: 280px;
+    }
+
+    .mini-buttons {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .tactile-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 4px;
+      border-radius: 9px;
+      border: 1px solid #0c0c0e;
+      color: #f4f4f5;
+      cursor: pointer;
+      box-shadow:
+        0 5px 0 rgba(0, 0, 0, 0.85),
+        0 8px 14px rgba(0, 0, 0, 0.5),
+        inset 0 1px 1px rgba(255, 255, 255, 0.28),
+        inset 0 -2px 4px rgba(0, 0, 0, 0.35);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
+    }
+
+    .tactile-btn:hover { filter: brightness(1.08); }
+    .tactile-btn:active {
+      transform: translateY(4px);
+      box-shadow:
+        0 1px 0 rgba(0, 0, 0, 0.85),
+        0 3px 6px rgba(0, 0, 0, 0.5),
+        inset 0 2px 5px rgba(0, 0, 0, 0.45);
+    }
+
+    .btn-zh { font-size: 13px; font-weight: 800; line-height: 1.15; }
+    .btn-en { font-size: 8.5px; font-weight: 700; letter-spacing: 0.08em; opacity: 0.88; margin-top: 2px; }
+
+    .btn-blue { background: linear-gradient(180deg, #275882 0%, #193b59 100%); }
+    .btn-red { background: linear-gradient(180deg, #d92626 0%, #991313 100%); }
+    .btn-grey { background: linear-gradient(180deg, #4b4d54 0%, #2d2f34 100%); }
+
+    .btn-mini {
+      min-width: 48px;
+      height: 40px;
+      padding: 0 8px;
+      font-size: 12px;
+      font-weight: 800;
+      border-radius: 7px;
+      background: linear-gradient(180deg, #3e4047 0%, #26272c 100%);
+      box-shadow:
+        0 4px 0 rgba(0, 0, 0, 0.85),
+        0 6px 10px rgba(0, 0, 0, 0.45),
+        inset 0 1px 1px rgba(255, 255, 255, 0.22);
+    }
+    .btn-mini:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.85);
+    }
+
+    .hint-text {
+      text-align: center;
+      font-size: 11px;
+      color: rgba(254, 243, 199, 0.6);
+      margin-top: 14px;
+      letter-spacing: 0.03em;
+    }
+
+    /* =========================================================================
+       6. Modals (速率 / 附加 / 收據 / 歷史紀錄 / 貨幣設定)
+       ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(4px);
+      padding: 16px;
+    }
+
+    .modal-backdrop.is-open { display: flex; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 420px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      background: linear-gradient(180deg, #222328 0%, #141518 100%);
+      border: 2px solid #3f3f46;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+      overflow-y: auto;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .modal-sub {
+      font-size: 11px;
+      color: #a1a1aa;
+      margin-top: 2px;
+    }
+
+    .modal-close {
+      background: transparent;
+      border: none;
+      color: #a1a1aa;
+      font-size: 24px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+    .modal-close:hover { color: #ffffff; }
+
+    .extra-preset-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .extra-preset-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-radius: 11px;
+      background: #18191c;
+      border: 1px solid #3f3f46;
+      color: #f4f4f5;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .extra-preset-btn:hover {
+      background: #27272a;
+      border-color: rgba(239, 68, 68, 0.7);
+    }
+
+    .preset-info { text-align: left; }
+    .preset-name { font-size: 13px; font-weight: 700; color: #f4f4f5; }
+    .preset-en { font-size: 10px; font-family: var(--font-mono); color: #a1a1aa; margin-top: 1px; }
+    .preset-price {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 800;
+      color: #f87171;
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      padding: 4px 10px;
+      border-radius: 8px;
+    }
+
+    .dark-box {
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid #27272a;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: #d4d4d8;
+      margin-bottom: 6px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .dark-input {
+      width: 100%;
+      background: #09090b;
+      border: 1px solid #3f3f46;
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: #f4f4f5;
+      font-size: 13px;
+      outline: none;
+    }
+    .dark-input:focus { border-color: #ef4444; }
+    .input-red { color: #f87171; font-family: var(--font-mono); font-weight: 700; }
+    .input-amt { width: 82px; flex-shrink: 0; text-align: right; }
+
+    .extras-added-list {
+      max-height: 110px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 14px;
+    }
+
+    .extras-added-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #09090b;
+      border: 1px solid #27272a;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    .extras-del-btn {
+      background: transparent;
+      border: none;
+      color: #71717a;
+      cursor: pointer;
+      font-size: 15px;
+      line-height: 1;
+      padding: 0 2px;
+    }
+    .extras-del-btn:hover { color: #f87171; }
+
+    .modal-footer {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .action-btn {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: none;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: filter 0.15s ease;
+    }
+    .action-btn:hover { filter: brightness(1.1); }
+    .action-secondary {
+      background: #27272a;
+      color: #e4e4e7;
+      border: 1px solid #3f3f46;
+    }
+    .action-primary { background: #dc2626; color: #ffffff; }
+    .action-small { flex: none; padding: 8px 14px; font-size: 12px; }
+
+    .preset-rate-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .currency-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .currency-preset-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 6px;
+      border-radius: 10px;
+      background: #18191c;
+      border: 1px solid #3f3f46;
+      color: #f4f4f5;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .currency-preset-btn:hover {
+      background: #27272a;
+      border-color: rgba(239, 68, 68, 0.7);
+    }
+    .currency-preset-btn.is-active {
+      background: rgba(220, 38, 38, 0.22);
+      border-color: #ef4444;
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.28);
+    }
+
+    .currency-sym {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 800;
+      color: #f87171;
+    }
+
+    .currency-name {
+      font-size: 11px;
+      color: #d4d4d8;
+      margin-top: 2px;
+    }
+
+    /* 全幅熱感紙收據 Modal */
+    .receipt-modal-paper {
+      position: relative;
+      width: 100%;
+      max-width: 340px;
+      background: linear-gradient(180deg, #fcfbf7 0%, #f0eee5 100%);
+      color: #1c1917;
+      font-family: var(--font-mono);
+      padding: 22px 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78);
+      animation: printSlide 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .receipt-modal-paper::before,
+    .receipt-modal-paper::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 10px;
+      background-size: 14px 10px;
+      background-repeat: repeat-x;
+    }
+    .receipt-modal-paper::before {
+      top: -10px;
+      background-image:
+        linear-gradient(135deg, transparent 50%, #fcfbf7 50%),
+        linear-gradient(225deg, transparent 50%, #fcfbf7 50%);
+    }
+    .receipt-modal-paper::after {
+      bottom: -10px;
+      background-image:
+        linear-gradient(45deg, transparent 50%, #f0eee5 50%),
+        linear-gradient(315deg, transparent 50%, #f0eee5 50%);
+    }
+
+    @keyframes printSlide {
+      from { opacity: 0; transform: translateY(-42px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .rcp-header { text-align: center; border-bottom: 1px dashed #a8a29e; padding-bottom: 12px; margin-bottom: 12px; }
+    .rcp-title { font-size: 17px; font-weight: 900; letter-spacing: 0.08em; }
+    .rcp-sub { font-size: 10px; letter-spacing: 0.14em; color: #57534e; margin-top: 2px; }
+    .rcp-row { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px; }
+    .rcp-divider { border-top: 1px dashed #a8a29e; margin: 12px 0; }
+    .rcp-extras-sub { padding-left: 10px; margin-top: 4px; font-size: 11px; color: #57534e; }
+    .rcp-total-row { display: flex; justify-content: space-between; align-items: baseline; font-weight: 900; font-size: 18px; }
+    .rcp-actions { display: flex; gap: 8px; margin-top: 18px; }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 55vh;
+      overflow-y: auto;
+    }
+
+    .history-item {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #09090b;
+      border: 1px solid #27272a;
+      color: #f4f4f5;
+      cursor: pointer;
+    }
+    .history-item:hover { background: #27272a; }
+
+    .toast {
+      position: fixed;
+      bottom: max(20px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 80;
+      padding: 8px 16px;
+      border-radius: 9999px;
+      background: rgba(24, 24, 27, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f4f4f5;
+      font-size: 12px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      white-space: nowrap;
+    }
+    .toast.is-visible { opacity: 1; }
+
+    /* =========================================================================
+       7. iPad 直向與平板適配 (<= 960px)
+       ========================================================================= */
+    @media (max-width: 960px) {
+      .meter-stage {
+        max-width: 720px;
+        padding-top: 32px;
+      }
+      .meter-chassis {
+        padding: 20px 18px 18px;
+      }
+      .flag-lever {
+        left: 4px;
+        transform-origin: 0% 50%;
+      }
+      .flag-lever.is-vacant { transform: scale(0.88) rotate(-42deg); }
+      .flag-lever.is-paused { transform: scale(0.88) rotate(-18deg); }
+      .flag-lever.is-focusing { transform: scale(0.88) rotate(8deg); }
+      .flag-plate {
+        padding: 5px 11px;
+        font-size: 13px;
+      }
+      .flag-rod {
+        width: 18px;
+      }
+    }
+
+    /* =========================================================================
+       8. 手機版適配 (<= 720px)
+       ========================================================================= */
+    @media (max-width: 720px) {
+      .side-knob, .flag-mount { display: none; }
+      .meter-chassis { padding: 18px 14px 16px; }
+      .printer-slot-bar { width: 200px; margin-top: -20px; }
+      .led-box-large { height: 74px; min-height: 74px; padding: 10px 10px; }
+      .status-zh { font-size: 13px; }
+      .tactile-btn { min-height: 48px; }
+      .btn-mini { min-height: 48px; height: 48px; }
+      .mini-buttons { margin-left: auto; }
+      .dark-input { font-size: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 頂部工具列 -->
+  <header class="top-bar">
+    <div class="brand-tag">
+      <span class="brand-dot"></span>
+      <span>HK TAXI METER EDITION</span>
+    </div>
+    <div class="top-actions">
+      <button id="openCurrencyBtn" type="button" class="pill-btn" title="切換貨幣">
+        <span>💱</span>
+        <span id="currencyBtnText">GBP (£)</span>
+      </button>
+      <button id="toggleSoundBtn" type="button" class="pill-btn">
+        <span id="soundIcon">🔊</span>
+        <span id="soundText">音效：開</span>
+      </button>
+      <button id="openHistoryBtn" type="button" class="pill-btn">
+        <span>🧾</span>
+        <span>紀錄 (<span id="historyCount">0</span>)</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 主體區域 -->
+  <main class="meter-stage">
+
+    <!-- 頂部熱感紙出紙口 -->
+    <div class="receipt-slot-area">
+      <button id="peekReceiptBtn" type="button" class="peek-receipt-btn" title="點擊查看上次結算單">
+        <div class="thermal-paper">
+          <div class="peek-title">專注收入結算單</div>
+          <div class="peek-sub">FOCUS EARNINGS RECEIPT</div>
+        </div>
+      </button>
+    </div>
+
+    <!-- 機身與兩側旋鈕/旗標 -->
+    <div class="chassis-row">
+      <div class="side-knob side-knob-left"></div>
+
+      <section class="meter-chassis">
+        <div class="printer-slot-bar"></div>
+        <div class="screw screw-tl"></div>
+        <div class="screw screw-tr"></div>
+        <div class="screw screw-bl"></div>
+        <div class="screw screw-br"></div>
+
+        <!-- 面板標題 -->
+        <div class="meter-header">
+          <div class="title-group">
+            <div class="title-line title-line-short"></div>
+            <div>
+              <h1 class="meter-title">專注收入機</h1>
+              <div class="meter-subtitle">FOCUS INCOME METER</div>
+            </div>
+            <div class="title-line"></div>
+          </div>
+          <div class="approval-info">
+            <div>TYPE APPROVAL</div>
+            <div><strong>MODEL: FOCUS-01</strong></div>
+          </div>
+        </div>
+
+        <!-- 主 LED 顯示列 -->
+        <div class="led-row-main">
+          <div>
+            <div class="label-with-lines"><span id="fareLabel">專注收入 FARE (GBP £)</span></div>
+            <div class="led-glass led-box-large">
+              <span id="fareDisplay" class="led-digits led-active fare-size">0.00</span>
+            </div>
+          </div>
+          <div>
+            <div class="label-with-lines"><span id="extrasLabel">額外加成 EXTRAS (£)</span></div>
+            <div class="led-glass led-box-large">
+              <span id="extrasDisplay" class="led-digits led-active extra-size">0.0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 次要 LED 顯示列 -->
+        <div class="led-row-sub">
+          <div>
+            <div class="small-label">專注時間 TIME</div>
+            <div class="led-glass led-box-small">
+              <span id="timeDisplay" class="led-digits led-active time-size">00:00:00</span>
+            </div>
+          </div>
+
+          <div>
+            <div class="small-label">速率 RATE (點擊修改)</div>
+            <button id="rateBtn" type="button" class="led-glass led-box-small rate-btn" title="點擊修改費率">
+              <span id="rateDisplay" class="led-digits led-active rate-size">12.12</span>
+              <span class="rate-unit">/HOUR</span>
+            </button>
+          </div>
+
+          <div>
+            <div id="statusBadge" class="status-badge status-vacant">
+              <span id="statusZh" class="status-zh">空閒</span>
+              <span id="statusEn" class="status-en">VACANT</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 底部實體按鍵 -->
+        <div class="controls-row">
+          <div class="main-buttons">
+            <button id="btnVacant" type="button" class="tactile-btn btn-blue">
+              <span class="btn-zh">空閒</span>
+              <span class="btn-en">VACANT</span>
+            </button>
+            <button id="btnStart" type="button" class="tactile-btn btn-red">
+              <span class="btn-zh">專注</span>
+              <span class="btn-en">START</span>
+            </button>
+            <button id="btnPause" type="button" class="tactile-btn btn-grey">
+              <span class="btn-zh">暫停</span>
+              <span class="btn-en">PAUSE</span>
+            </button>
+            <button id="btnExtra" type="button" class="tactile-btn btn-grey">
+              <span class="btn-zh">附加</span>
+              <span class="btn-en">EXTRA</span>
+            </button>
+            <button id="btnSettle" type="button" class="tactile-btn btn-grey">
+              <span class="btn-zh">結算</span>
+              <span class="btn-en">SETTLE</span>
+            </button>
+          </div>
+          <div class="mini-buttons">
+            <button id="btnPlus10" type="button" class="tactile-btn btn-mini">£10.1</button>
+            <button id="btnPlus1" type="button" class="tactile-btn btn-mini">£1.01</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右側機械旗標 -->
+      <div class="flag-mount">
+        <div class="side-knob side-knob-right"></div>
+        <button id="flagLever" type="button" class="flag-lever is-vacant" title="點擊切換 專注 / 暫停">
+          <div class="flag-rod"></div>
+          <div class="flag-plate">專注</div>
+        </button>
+      </div>
+    </div>
+
+    <div class="meter-stand"></div>
+    <p class="hint-text">點擊「速率 RATE」自訂單價 · 按下「附加 EXTRA」選擇獎勵項目 · 按下「結算 SETTLE」列印熱感紙收據</p>
+  </main>
+
+  <!-- Modal 1: 修改速率 -->
+  <div id="rateModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title">設定費率 / SET RATE</div>
+          <div id="rateModalSub" class="modal-sub">輸入每小時單價 (GBP £)</div>
+        </div>
+        <button type="button" class="modal-close" data-close="rateModal">&times;</button>
+      </div>
+      <div style="margin-bottom: 12px;">
+        <label id="ratePerHourLabel" class="form-label" for="inputRatePerHour">時薪速率 (£ / HOUR)</label>
+        <input id="inputRatePerHour" class="dark-input input-red" type="number" step="1" min="1" />
+      </div>
+      <div style="margin-bottom: 12px;">
+        <label id="ratePerMinLabel" class="form-label" for="inputRatePerMin">換算每分鐘 (£ / MIN)</label>
+        <input id="inputRatePerMin" class="dark-input" type="number" step="0.01" min="0.01" />
+      </div>
+      <div class="preset-rate-grid" style="margin-bottom: 16px;">
+        <button type="button" class="action-btn action-secondary preset-rate-btn" data-preset="0.10">£6.00/hour</button>
+        <button type="button" class="action-btn action-secondary preset-rate-btn" data-preset="0.20">£12.00/hour</button>
+        <button type="button" class="action-btn action-secondary preset-rate-btn" data-preset="0.40">£24.00/hour</button>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="action-btn action-secondary" data-close="rateModal">取消</button>
+        <button id="saveRateBtn" type="button" class="action-btn action-primary">套用費率</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: 附加 EXTRA 選單 -->
+  <div id="extraModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title">
+            <span class="brand-dot"></span>
+            <span>額外加成選單 / EXTRAS</span>
+          </div>
+          <div class="modal-sub">選擇專注獎勵項目（如同的士附加費）</div>
+        </div>
+        <button type="button" class="modal-close" data-close="extraModal">&times;</button>
+      </div>
+
+      <div class="extra-preset-list">
+        <button type="button" class="extra-preset-btn" data-extra-name="深度專注加成" data-extra-amt="2.02">
+          <div class="preset-info">
+            <div class="preset-name">深度專注加成</div>
+            <div class="preset-en">DEEP FOCUS BONUS</div>
+          </div>
+          <span class="preset-price">+£2.02</span>
+        </button>
+        <button type="button" class="extra-preset-btn" data-extra-name="關閉手機 / 零干擾" data-extra-amt="3.03">
+          <div class="preset-info">
+            <div class="preset-name">關閉手機 / 零干擾</div>
+            <div class="preset-en">ZERO DISTRACTION</div>
+          </div>
+          <span class="preset-price">+£3.03</span>
+        </button>
+        <button type="button" class="extra-preset-btn" data-extra-name="提前完成任務" data-extra-amt="5.05">
+          <div class="preset-info">
+            <div class="preset-name">提前完成任務</div>
+            <div class="preset-en">EARLY FINISH</div>
+          </div>
+          <span class="preset-price">+£5.05</span>
+        </button>
+        <button type="button" class="extra-preset-btn" data-extra-name="難題突破" data-extra-amt="8.08">
+          <div class="preset-info">
+            <div class="preset-name">難題突破</div>
+            <div class="preset-en">HARD TASK</div>
+          </div>
+          <span class="preset-price">+£8.08</span>
+        </button>
+        <button type="button" class="extra-preset-btn" data-extra-name="深夜 / 早起加班" data-extra-amt="5.05">
+          <div class="preset-info">
+            <div class="preset-name">深夜 / 早起加班</div>
+            <div class="preset-en">LATE / EARLY SHIFT</div>
+          </div>
+          <span class="preset-price">+£5.05</span>
+        </button>
+      </div>
+
+      <div class="dark-box">
+        <div id="customExtraLabel" class="form-label">自訂附加項目 / CUSTOM EXTRA (£)</div>
+        <div class="input-row">
+          <input id="inputExtraName" class="dark-input" type="text" placeholder="項目名稱（如：寫完報告）" />
+          <input id="inputExtraAmount" class="dark-input input-red input-amt" type="number" step="0.5" min="0.5" value="5" />
+          <button id="confirmExtraBtn" type="button" class="action-btn action-primary action-small">加入</button>
+        </div>
+      </div>
+
+      <div id="currentExtrasBox" style="display: none;">
+        <div class="form-label" style="color: #a1a1aa;">本次已加入項目：</div>
+        <div id="currentExtrasList" class="extras-added-list"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="resetExtrasBtn" type="button" class="action-btn action-secondary">清除附加 / Reset Extras</button>
+        <button type="button" class="action-btn action-primary" data-close="extraModal">完成關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: 熱感紙結算單 -->
+  <div id="receiptModal" class="modal-backdrop">
+    <div class="receipt-modal-paper">
+      <div class="rcp-header">
+        <div class="rcp-title">專注收入結算單</div>
+        <div class="rcp-sub">FOCUS EARNINGS RECEIPT</div>
+      </div>
+      <div class="rcp-row"><span>單號 NO.</span><strong id="rcpNo">#0001</strong></div>
+      <div class="rcp-row"><span>日期 DATE</span><span id="rcpDate">-</span></div>
+      <div class="rcp-row"><span>專注時間 TIME</span><strong id="rcpTime">00:00:00</strong></div>
+      <div class="rcp-row"><span>費率 RATE</span><span id="rcpRate">12.12/HOUR</span></div>
+      <div class="rcp-divider"></div>
+      <div class="rcp-row"><span>基本專注收入 FARE</span><strong id="rcpFare">£0.00</strong></div>
+      <div class="rcp-row"><span>額外加成 EXTRAS</span><strong id="rcpExtras">£0.00</strong></div>
+      <div id="rcpExtrasItems" class="rcp-extras-sub"></div>
+      <div class="rcp-divider"></div>
+      <div class="rcp-total-row">
+        <span>總計 TOTAL</span>
+        <span id="rcpTotal">£0.00</span>
+      </div>
+      <div class="rcp-actions">
+        <button id="reprintBtn" type="button" class="action-btn action-secondary" style="background: #e7e5e4; color: #1c1917; border-color: #d6d3d1;">再次列印音效</button>
+        <button type="button" class="action-btn action-primary" style="background: #1c1917;" data-close="receiptModal">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 4: 歷史紀錄 -->
+  <div id="historyModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title">結算紀錄 / HISTORY</div>
+          <div class="modal-sub">點擊任何紀錄可重開收據</div>
+        </div>
+        <button type="button" class="modal-close" data-close="historyModal">&times;</button>
+      </div>
+      <div id="historyList" class="history-list"></div>
+      <div class="modal-footer" style="margin-top: 14px; padding-top: 12px; border-top: 1px solid #27272a;">
+        <button id="clearHistoryBtn" type="button" class="action-btn action-secondary">清除所有紀錄</button>
+        <button type="button" class="action-btn action-primary" data-close="historyModal">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 5: 切換貨幣 -->
+  <div id="currencyModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title">
+            <span>💱</span>
+            <span>貨幣設定 / CURRENCY</span>
+          </div>
+          <div class="modal-sub">選擇預設貨幣或輸入自訂符號／代碼</div>
+        </div>
+        <button type="button" class="modal-close" data-close="currencyModal">&times;</button>
+      </div>
+
+      <div id="fxBaseNote" class="dark-box" style="padding: 8px 12px; margin-bottom: 12px; font-size: 11px; color: #fcd34d; text-align: center; border-color: rgba(252, 211, 77, 0.35);">
+        標準基準：HK$120.00 / hour（切換貨幣時會自動按匯率換算數值）
+      </div>
+
+      <div class="currency-grid">
+        <button type="button" class="currency-preset-btn" data-curr-code="GBP" data-curr-sym="£">
+          <span class="currency-sym">£</span>
+          <span class="currency-name">GBP 英鎊</span>
+        </button>
+        <button type="button" class="currency-preset-btn" data-curr-code="HKD" data-curr-sym="HK$">
+          <span class="currency-sym">HK$</span>
+          <span class="currency-name">HKD 港幣</span>
+        </button>
+        <button type="button" class="currency-preset-btn" data-curr-code="USD" data-curr-sym="$">
+          <span class="currency-sym">$</span>
+          <span class="currency-name">USD 美金</span>
+        </button>
+        <button type="button" class="currency-preset-btn" data-curr-code="EUR" data-curr-sym="€">
+          <span class="currency-sym">€</span>
+          <span class="currency-name">EUR 歐元</span>
+        </button>
+        <button type="button" class="currency-preset-btn" data-curr-code="JPY" data-curr-sym="¥">
+          <span class="currency-sym">¥</span>
+          <span class="currency-name">JPY 日圓</span>
+        </button>
+        <button type="button" class="currency-preset-btn" data-curr-code="TWD" data-curr-sym="NT$">
+          <span class="currency-sym">NT$</span>
+          <span class="currency-name">TWD 新台幣</span>
+        </button>
+        <button type="button" class="currency-preset-btn" data-curr-code="KRW" data-curr-sym="₩">
+          <span class="currency-sym">₩</span>
+          <span class="currency-name">KRW 韓元</span>
+        </button>
+      </div>
+
+      <div class="dark-box">
+        <div class="form-label">自訂貨幣 / CUSTOM CURRENCY</div>
+        <div class="input-row">
+          <input id="inputCustomCode" class="dark-input" type="text" maxlength="6" placeholder="代碼 (如 CAD)" />
+          <input id="inputCustomSym" class="dark-input input-red input-amt" type="text" maxlength="6" placeholder="符號 (CA$)" />
+          <input id="inputCustomFx" class="dark-input input-amt" type="number" step="0.001" min="0.0001" placeholder="匯率" title="1 HKD 等於幾多自訂貨幣" />
+          <button id="applyCustomCurrencyBtn" type="button" class="action-btn action-primary action-small">套用</button>
+        </div>
+        <div style="font-size: 10px; color: #a1a1aa; margin-top: 6px;">※ 匯率填寫方式：1 HKD = X 單位該貨幣（例如 1 HKD ≈ 0.101 GBP）</div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="action-btn action-secondary" data-close="currencyModal">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 提示 -->
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var STORAGE_KEY = 'focus_income_meter_v4';
+
+      // 內建相對於 1 HKD 的參考匯率
+      var FX_RATES = {
+        HKD: 1,
+        GBP: 0.101,
+        USD: 0.128,
+        EUR: 0.118,
+        JPY: 19.5,
+        TWD: 4.10,
+        KRW: 180
+      };
+
+      // 額外加成項目的 HKD 基準金額
+      var BASE_EXTRAS_HKD = [20, 30, 50, 80, 50];
+
+      var state = {
+        status: 'vacant', // 'vacant' | 'focusing' | 'paused'
+        currencyCode: 'GBP',
+        currencySymbol: '£',
+        baseRateHKD: 2.00, // HK$120.00 / hour = HK$2.00 / min
+        fxRate: 0.101,     // 1 HKD = fxRate 當前貨幣
+        ratePerMin: 0.20,
+        elapsedSeconds: 0,
+        extras: 0,
+        extrasItems: [],
+        soundEnabled: true,
+        history: [],
+        lastReceipt: null
+      };
+
+      var timerId = null;
+      var audioCtx = null;
+      var toastTimer = null;
+
+      // DOM 參照
+      var fareDisplay = document.getElementById('fareDisplay');
+      var extrasDisplay = document.getElementById('extrasDisplay');
+      var timeDisplay = document.getElementById('timeDisplay');
+      var rateDisplay = document.getElementById('rateDisplay');
+      var statusBadge = document.getElementById('statusBadge');
+      var statusZh = document.getElementById('statusZh');
+      var statusEn = document.getElementById('statusEn');
+      var flagLever = document.getElementById('flagLever');
+      var peekReceiptBtn = document.getElementById('peekReceiptBtn');
+      var historyCount = document.getElementById('historyCount');
+      var soundIcon = document.getElementById('soundIcon');
+      var soundText = document.getElementById('soundText');
+      var toastEl = document.getElementById('toast');
+
+      function loadState() {
+        try {
+          var raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          var parsed = JSON.parse(raw);
+          if (typeof parsed.currencyCode === 'string' && parsed.currencyCode.trim()) {
+            state.currencyCode = parsed.currencyCode.trim();
+          }
+          if (typeof parsed.currencySymbol === 'string' && parsed.currencySymbol.trim()) {
+            state.currencySymbol = parsed.currencySymbol.trim();
+          }
+          if (typeof parsed.baseRateHKD === 'number' && parsed.baseRateHKD > 0) {
+            state.baseRateHKD = parsed.baseRateHKD;
+          }
+          if (typeof parsed.fxRate === 'number' && parsed.fxRate > 0) {
+            state.fxRate = parsed.fxRate;
+          } else if (FX_RATES[state.currencyCode]) {
+            state.fxRate = FX_RATES[state.currencyCode];
+          }
+          if (typeof parsed.ratePerMin === 'number' && parsed.ratePerMin > 0) {
+            state.ratePerMin = parsed.ratePerMin;
+          } else {
+            state.ratePerMin = state.baseRateHKD * state.fxRate;
+          }
+          if (typeof parsed.soundEnabled === 'boolean') {
+            state.soundEnabled = parsed.soundEnabled;
+          }
+          if (Array.isArray(parsed.history)) {
+            state.history = parsed.history;
+          }
+          if (parsed.lastReceipt) {
+            state.lastReceipt = parsed.lastReceipt;
+          }
+        } catch (err) {
+          // 忽略儲存限制錯誤
+        }
+      }
+
+      function saveState() {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            currencyCode: state.currencyCode,
+            currencySymbol: state.currencySymbol,
+            baseRateHKD: state.baseRateHKD,
+            fxRate: state.fxRate,
+            ratePerMin: state.ratePerMin,
+            soundEnabled: state.soundEnabled,
+            history: state.history.slice(0, 50),
+            lastReceipt: state.lastReceipt
+          }));
+        } catch (err) {
+          // 忽略儲存限制錯誤
+        }
+      }
+
+      function getDecimals(code) {
+        if (code === 'JPY' || code === 'TWD' || code === 'KRW') return 0;
+        return 2;
+      }
+
+      function formatRate(val, code) {
+        var dec = getDecimals(code || state.currencyCode);
+        return Number(val).toFixed(dec);
+      }
+
+      function roundCurrency(val, code) {
+        var dec = getDecimals(code || state.currencyCode);
+        var factor = Math.pow(10, dec);
+        return Math.round(val * factor) / factor;
+      }
+
+      function getAudioCtx() {
+        try {
+          if (!audioCtx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) audioCtx = new AC();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(function () {});
+          }
+          return audioCtx;
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function playTone(freq, duration, type, gainVal) {
+        if (!state.soundEnabled) return;
+        try {
+          var ctx = getAudioCtx();
+          if (!ctx) return;
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.type = type || 'square';
+          osc.frequency.setValueAtTime(freq, ctx.currentTime);
+          gain.gain.setValueAtTime(gainVal || 0.04, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + duration);
+        } catch (err) {}
+      }
+
+      function soundClick() { playTone(620, 0.045, 'triangle', 0.08); }
+      function soundStart() {
+        playTone(880, 0.08, 'square', 0.04);
+        setTimeout(function () { playTone(1174, 0.12, 'square', 0.04); }, 85);
+      }
+      function soundTick() { playTone(1040, 0.02, 'sine', 0.025); }
+      function soundExtra() {
+        playTone(1320, 0.07, 'triangle', 0.07);
+        setTimeout(function () { playTone(1760, 0.09, 'triangle', 0.05); }, 55);
+      }
+      function soundPrint() {
+        for (var i = 0; i < 5; i++) {
+          (function (idx) {
+            setTimeout(function () {
+              playTone(250 + Math.random() * 80, 0.045, 'sawtooth', 0.022);
+            }, idx * 75);
+          })(i);
+        }
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          toastEl.classList.remove('is-visible');
+        }, 2000);
+      }
+
+      function calcFare() {
+        return (state.elapsedSeconds / 60) * state.ratePerMin;
+      }
+
+      function formatTime(totalSec) {
+        var h = Math.floor(totalSec / 3600);
+        var m = Math.floor((totalSec % 3600) / 60);
+        var s = totalSec % 60;
+        return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+      }
+
+      function render() {
+        var sym = state.currencySymbol;
+        var code = state.currencyCode;
+        var dec = getDecimals(code);
+        var ratePerHour = state.ratePerMin * 60;
+
+        fareDisplay.textContent = calcFare().toFixed(dec);
+        extrasDisplay.textContent = state.extras.toFixed(dec === 0 ? 0 : 1);
+        timeDisplay.textContent = formatTime(state.elapsedSeconds);
+        // 速率 LED 顯示屏直接顯示每小時數值（/HOUR）
+        rateDisplay.textContent = formatRate(ratePerHour, code);
+        historyCount.textContent = String(state.history.length);
+
+        document.getElementById('currencyBtnText').textContent = code + ' (' + sym + ')';
+        document.getElementById('fareLabel').textContent = '專注收入 FARE (' + code + ' ' + sym + ')';
+        document.getElementById('extrasLabel').textContent = '額外加成 EXTRAS (' + sym + ')';
+
+        // 快速加成按鈕隨匯率換算（對應 HK$100 / HK$10）
+        var q10 = roundCurrency(100 * state.fxRate, code);
+        var q1 = roundCurrency(10 * state.fxRate, code);
+        document.getElementById('btnPlus10').textContent = sym + (dec === 0 ? q10.toFixed(0) : q10.toFixed(q10 % 1 === 0 ? 0 : 2));
+        document.getElementById('btnPlus1').textContent = sym + (dec === 0 ? q1.toFixed(0) : q1.toFixed(q1 % 1 === 0 ? 0 : 2));
+
+        document.getElementById('rateModalSub').textContent = '輸入每小時單價 (' + code + ' ' + sym + ' · 基準 HK$' + (state.baseRateHKD * 60).toFixed(2) + '/hour)';
+        document.getElementById('ratePerHourLabel').textContent = '時薪速率 (' + sym + ' / HOUR)';
+        document.getElementById('ratePerMinLabel').textContent = '換算每分鐘 (' + sym + ' / MIN)';
+        document.getElementById('customExtraLabel').textContent = '自訂附加項目 / CUSTOM EXTRA (' + sym + ')';
+
+        var fxNote = document.getElementById('fxBaseNote');
+        if (fxNote) {
+          fxNote.textContent = '標準基準：HK$' + (state.baseRateHKD * 60).toFixed(2) + ' / hour ≈ ' + formatRate(ratePerHour, code) + '/HOUR（切換貨幣時會自動按匯率換算數值）';
+        }
+
+        // 速率預設按鈕（HK$60/hour、HK$120/hour、HK$240/hour 自動換算）
+        var ratePresetsHKD = [1, 2, 4];
+        document.querySelectorAll('.preset-rate-btn').forEach(function (btn, idx) {
+          var hkdVal = ratePresetsHKD[idx] || 2;
+          var conv = roundCurrency(hkdVal * state.fxRate, code);
+          btn.setAttribute('data-preset', String(conv));
+          btn.textContent = sym + formatRate(conv * 60, code) + '/hour';
+        });
+
+        // 附加預設項目按 HKD 基準自動換算
+        document.querySelectorAll('.extra-preset-btn').forEach(function (btn, idx) {
+          var hkdBase = BASE_EXTRAS_HKD[idx] || 50;
+          var convAmt = roundCurrency(hkdBase * state.fxRate, code);
+          btn.setAttribute('data-extra-amt', String(convAmt));
+          var priceEl = btn.querySelector('.preset-price');
+          if (priceEl) priceEl.textContent = '+' + sym + convAmt.toFixed(dec);
+        });
+
+        document.querySelectorAll('.currency-preset-btn').forEach(function (btn) {
+          var isMatch = btn.getAttribute('data-curr-code') === code && btn.getAttribute('data-curr-sym') === sym;
+          btn.classList.toggle('is-active', isMatch);
+        });
+
+        statusBadge.classList.remove('status-vacant', 'status-focusing', 'status-paused');
+        if (flagLever) {
+          flagLever.classList.remove('is-vacant', 'is-focusing', 'is-paused');
+        }
+
+        if (state.status === 'vacant') {
+          statusBadge.classList.add('status-vacant');
+          statusZh.textContent = '空閒';
+          statusEn.textContent = 'VACANT';
+          if (flagLever) flagLever.classList.add('is-vacant');
+        } else if (state.status === 'focusing') {
+          statusBadge.classList.add('status-focusing');
+          statusZh.textContent = '專注中';
+          statusEn.textContent = 'FOCUSING';
+          if (flagLever) flagLever.classList.add('is-focusing');
+        } else {
+          statusBadge.classList.add('status-paused');
+          statusZh.textContent = '已暫停';
+          statusEn.textContent = 'PAUSED';
+          if (flagLever) flagLever.classList.add('is-paused');
+        }
+
+        soundIcon.textContent = state.soundEnabled ? '🔊' : '🔇';
+        soundText.textContent = state.soundEnabled ? '音效：開' : '音效：關';
+      }
+
+      function startMeter() {
+        if (state.status === 'focusing') return;
+        state.status = 'focusing';
+        soundStart();
+        clearInterval(timerId);
+        timerId = setInterval(function () {
+          state.elapsedSeconds += 1;
+          if (state.elapsedSeconds % 10 === 0) {
+            soundTick();
+          }
+          render();
+        }, 1000);
+        render();
+        showToast('開始專注跳錶');
+      }
+
+      function pauseMeter() {
+        if (state.status !== 'focusing') return;
+        state.status = 'paused';
+        clearInterval(timerId);
+        soundClick();
+        render();
+        showToast('已暫停計時');
+      }
+
+      function resetToVacant() {
+        clearInterval(timerId);
+        state.status = 'vacant';
+        state.elapsedSeconds = 0;
+        state.extras = 0;
+        state.extrasItems = [];
+        soundClick();
+        render();
+        showToast('已重設為空閒狀態');
+      }
+
+      function recalcExtrasTotal() {
+        var sum = 0;
+        for (var i = 0; i < state.extrasItems.length; i++) {
+          sum += state.extrasItems[i].amount;
+        }
+        state.extras = roundCurrency(sum, state.currencyCode);
+      }
+
+      function addExtraItem(amount, name) {
+        if (isNaN(amount) || amount <= 0) return;
+        var dec = getDecimals(state.currencyCode);
+        var rounded = roundCurrency(amount, state.currencyCode);
+        state.extrasItems.push({ name: name || '附加項目', amount: rounded });
+        recalcExtrasTotal();
+        soundExtra();
+        render();
+        renderCurrentExtras();
+        showToast('已加入「' + (name || '附加項目') + '」+' + state.currencySymbol + rounded.toFixed(dec));
+      }
+
+      function renderCurrentExtras() {
+        var box = document.getElementById('currentExtrasBox');
+        var list = document.getElementById('currentExtrasList');
+        var dec = getDecimals(state.currencyCode);
+        if (!state.extrasItems.length) {
+          box.style.display = 'none';
+          list.innerHTML = '';
+          return;
+        }
+        box.style.display = 'block';
+        list.innerHTML = '';
+        state.extrasItems.forEach(function (item, index) {
+          var row = document.createElement('div');
+          row.className = 'extras-added-item';
+
+          var label = document.createElement('span');
+          label.textContent = '• ' + item.name;
+
+          var right = document.createElement('div');
+          right.style.display = 'flex';
+          right.style.alignItems = 'center';
+          right.style.gap = '8px';
+
+          var price = document.createElement('span');
+          price.style.fontFamily = 'var(--font-mono)';
+          price.style.fontWeight = '700';
+          price.style.color = '#f87171';
+          price.textContent = '+' + state.currencySymbol + Number(item.amount).toFixed(dec);
+
+          var delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'extras-del-btn';
+          delBtn.innerHTML = '&times;';
+          delBtn.title = '刪除此項目';
+          delBtn.addEventListener('click', function () {
+            state.extrasItems.splice(index, 1);
+            recalcExtrasTotal();
+            soundClick();
+            render();
+            renderCurrentExtras();
+          });
+
+          right.appendChild(price);
+          right.appendChild(delBtn);
+          row.appendChild(label);
+          row.appendChild(right);
+          list.appendChild(row);
+        });
+      }
+
+      function openModal(id) {
+        var el = document.getElementById(id);
+        if (el) el.classList.add('is-open');
+      }
+
+      function closeModal(id) {
+        var el = document.getElementById(id);
+        if (el) el.classList.remove('is-open');
+      }
+
+      function showReceiptModal(rcp) {
+        if (!rcp) return;
+        var sym = rcp.currencySymbol || state.currencySymbol || '£';
+        var code = rcp.currencyCode || state.currencyCode || 'GBP';
+        var dec = getDecimals(code);
+        document.getElementById('rcpNo').textContent = '#' + rcp.no;
+        document.getElementById('rcpDate').textContent = rcp.date;
+        document.getElementById('rcpTime').textContent = rcp.timeStr;
+        document.getElementById('rcpRate').textContent = formatRate(rcp.ratePerMin * 60, code) + '/HOUR';
+        document.getElementById('rcpFare').textContent = sym + Number(rcp.fare).toFixed(dec);
+        document.getElementById('rcpExtras').textContent = sym + Number(rcp.extras).toFixed(dec);
+        document.getElementById('rcpTotal').textContent = sym + Number(rcp.total).toFixed(dec);
+
+        var itemsWrap = document.getElementById('rcpExtrasItems');
+        itemsWrap.innerHTML = '';
+        if (Array.isArray(rcp.extrasItems) && rcp.extrasItems.length > 0) {
+          rcp.extrasItems.forEach(function (it) {
+            var line = document.createElement('div');
+            line.className = 'rcp-row';
+            line.style.fontSize = '10.5px';
+            line.style.marginBottom = '3px';
+            var n = document.createElement('span');
+            n.textContent = '- ' + it.name;
+            var a = document.createElement('span');
+            a.textContent = '+' + sym + Number(it.amount).toFixed(dec);
+            line.appendChild(n);
+            line.appendChild(a);
+            itemsWrap.appendChild(line);
+          });
+        }
+        openModal('receiptModal');
+      }
+
+      function settleAndPrint() {
+        clearInterval(timerId);
+        var fare = calcFare();
+        var total = fare + state.extras;
+        var now = new Date();
+        var receipt = {
+          no: String(state.history.length + 1).padStart(4, '0'),
+          date: now.toLocaleString('zh-HK', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: false
+          }),
+          timeStr: formatTime(state.elapsedSeconds),
+          currencyCode: state.currencyCode,
+          currencySymbol: state.currencySymbol,
+          ratePerMin: state.ratePerMin,
+          fare: fare,
+          extras: state.extras,
+          extrasItems: state.extrasItems.slice(),
+          total: total
+        };
+
+        state.status = 'paused';
+        state.lastReceipt = receipt;
+        if (state.elapsedSeconds > 0 || state.extras > 0) {
+          state.history.unshift(receipt);
+        }
+        saveState();
+        render();
+
+        soundPrint();
+        peekReceiptBtn.classList.add('is-printing');
+        setTimeout(function () {
+          peekReceiptBtn.classList.remove('is-printing');
+        }, 900);
+
+        showReceiptModal(receipt);
+      }
+
+      function renderHistoryList() {
+        var container = document.getElementById('historyList');
+        container.innerHTML = '';
+        if (!state.history.length) {
+          var empty = document.createElement('div');
+          empty.style.textAlign = 'center';
+          empty.style.color = '#71717a';
+          empty.style.padding = '28px 0';
+          empty.style.fontSize = '13px';
+          empty.textContent = '暫無結算紀錄';
+          container.appendChild(empty);
+          return;
+        }
+
+        state.history.forEach(function (item) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'history-item';
+
+          var left = document.createElement('div');
+          var title = document.createElement('div');
+          title.style.fontSize = '13px';
+          title.style.fontWeight = '700';
+          title.textContent = '#' + item.no + ' · ' + item.timeStr;
+          var dt = document.createElement('div');
+          dt.style.fontSize = '11px';
+          dt.style.color = '#a1a1aa';
+          dt.style.marginTop = '2px';
+          dt.textContent = item.date;
+          left.appendChild(title);
+          left.appendChild(dt);
+
+          var right = document.createElement('div');
+          right.style.textAlign = 'right';
+          var rcpSym = item.currencySymbol || state.currencySymbol || '£';
+          var rcpCode = item.currencyCode || state.currencyCode || 'GBP';
+          var dec = getDecimals(rcpCode);
+          var amt = document.createElement('div');
+          amt.style.fontFamily = 'var(--font-mono)';
+          amt.style.fontWeight = '800';
+          amt.style.color = '#fcd34d';
+          amt.textContent = rcpSym + Number(item.total).toFixed(dec);
+          var rt = document.createElement('div');
+          rt.style.fontSize = '10px';
+          rt.style.color = '#71717a';
+          rt.textContent = formatRate(item.ratePerMin * 60, rcpCode) + '/hour';
+          right.appendChild(amt);
+          right.appendChild(rt);
+
+          btn.appendChild(left);
+          btn.appendChild(right);
+          btn.addEventListener('click', function () {
+            closeModal('historyModal');
+            soundPrint();
+            showReceiptModal(item);
+          });
+          container.appendChild(btn);
+        });
+      }
+
+      function applyCurrency(code, sym, customFx) {
+        var cleanCode = (code || '').trim().toUpperCase();
+        var cleanSym = (sym || '').trim();
+        if (!cleanCode || !cleanSym) {
+          showToast('請輸入貨幣代碼及符號');
+          return;
+        }
+        var nextFx = FX_RATES[cleanCode];
+        if (typeof customFx === 'number' && !isNaN(customFx) && customFx > 0) {
+          nextFx = customFx;
+        }
+        if (!nextFx || nextFx <= 0) {
+          nextFx = state.fxRate || 1;
+        }
+
+        state.currencyCode = cleanCode;
+        state.currencySymbol = cleanSym;
+        state.fxRate = nextFx;
+        state.ratePerMin = roundCurrency(state.baseRateHKD * state.fxRate, cleanCode);
+        saveState();
+        render();
+        renderCurrentExtras();
+        soundClick();
+        showToast('已切換為 ' + cleanCode + ' (' + formatRate(state.ratePerMin * 60, cleanCode) + '/HOUR)');
+        closeModal('currencyModal');
+      }
+
+      // 綁定所有按鈕事件
+      document.getElementById('btnVacant').addEventListener('click', resetToVacant);
+      document.getElementById('btnStart').addEventListener('click', startMeter);
+      document.getElementById('btnPause').addEventListener('click', pauseMeter);
+      document.getElementById('btnSettle').addEventListener('click', settleAndPrint);
+      document.getElementById('btnPlus10').addEventListener('click', function () {
+        var amt = roundCurrency(100 * state.fxRate, state.currencyCode);
+        addExtraItem(amt, '快速加成 ' + state.currencySymbol + amt);
+      });
+      document.getElementById('btnPlus1').addEventListener('click', function () {
+        var amt = roundCurrency(10 * state.fxRate, state.currencyCode);
+        addExtraItem(amt, '快速加成 ' + state.currencySymbol + amt);
+      });
+
+      if (flagLever) {
+        flagLever.addEventListener('click', function () {
+          if (state.status === 'focusing') pauseMeter();
+          else startMeter();
+        });
+      }
+
+      document.getElementById('toggleSoundBtn').addEventListener('click', function () {
+        state.soundEnabled = !state.soundEnabled;
+        saveState();
+        render();
+        if (state.soundEnabled) soundClick();
+      });
+
+      peekReceiptBtn.addEventListener('click', function () {
+        soundClick();
+        if (state.lastReceipt) showReceiptModal(state.lastReceipt);
+        else showToast('尚未有結算單，請先按「結算 SETTLE」');
+      });
+
+      document.getElementById('reprintBtn').addEventListener('click', function () {
+        soundPrint();
+        showToast('收據已重新列印');
+      });
+
+      // 速率 Modal
+      var inputRatePerMin = document.getElementById('inputRatePerMin');
+      var inputRatePerHour = document.getElementById('inputRatePerHour');
+      document.getElementById('rateBtn').addEventListener('click', function () {
+        soundClick();
+        inputRatePerMin.value = formatRate(state.ratePerMin, state.currencyCode);
+        inputRatePerHour.value = Math.round(state.ratePerMin * 60);
+        openModal('rateModal');
+      });
+      inputRatePerMin.addEventListener('input', function () {
+        var v = parseFloat(inputRatePerMin.value);
+        if (!isNaN(v)) inputRatePerHour.value = Math.round(v * 60);
+      });
+      inputRatePerHour.addEventListener('input', function () {
+        var v = parseFloat(inputRatePerHour.value);
+        if (!isNaN(v)) inputRatePerMin.value = (v / 60).toFixed(2);
+      });
+      document.querySelectorAll('.preset-rate-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var v = parseFloat(btn.getAttribute('data-preset'));
+          inputRatePerMin.value = formatRate(v, state.currencyCode);
+          inputRatePerHour.value = Math.round(v * 60);
+          soundClick();
+        });
+      });
+      document.getElementById('saveRateBtn').addEventListener('click', function () {
+        var v = parseFloat(inputRatePerMin.value);
+        if (!isNaN(v) && v > 0) {
+          state.ratePerMin = v;
+          if (state.fxRate > 0) {
+            state.baseRateHKD = v / state.fxRate;
+          }
+          saveState();
+          render();
+          soundClick();
+          showToast('費率已更新為 ' + formatRate(v * 60, state.currencyCode) + '/HOUR');
+          closeModal('rateModal');
+        }
+      });
+
+      // 貨幣設定 Modal
+      document.getElementById('openCurrencyBtn').addEventListener('click', function () {
+        soundClick();
+        document.getElementById('inputCustomCode').value = state.currencyCode;
+        document.getElementById('inputCustomSym').value = state.currencySymbol;
+        document.getElementById('inputCustomFx').value = state.fxRate;
+        openModal('currencyModal');
+      });
+      document.querySelectorAll('.currency-preset-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          applyCurrency(btn.getAttribute('data-curr-code'), btn.getAttribute('data-curr-sym'));
+        });
+      });
+      document.getElementById('applyCustomCurrencyBtn').addEventListener('click', function () {
+        var code = document.getElementById('inputCustomCode').value;
+        var sym = document.getElementById('inputCustomSym').value;
+        var fxVal = parseFloat(document.getElementById('inputCustomFx').value);
+        applyCurrency(code, sym, fxVal);
+      });
+
+      // 附加 EXTRA Modal
+      document.getElementById('btnExtra').addEventListener('click', function () {
+        soundClick();
+        renderCurrentExtras();
+        openModal('extraModal');
+      });
+      document.querySelectorAll('.extra-preset-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var name = btn.getAttribute('data-extra-name');
+          var amt = parseFloat(btn.getAttribute('data-extra-amt'));
+          addExtraItem(amt, name);
+        });
+      });
+      document.getElementById('confirmExtraBtn').addEventListener('click', function () {
+        var nameInput = document.getElementById('inputExtraName');
+        var amtInput = document.getElementById('inputExtraAmount');
+        var amt = parseFloat(amtInput.value);
+        var label = nameInput.value.trim() || '自訂加成';
+        if (!isNaN(amt) && amt > 0) {
+          addExtraItem(amt, label);
+          nameInput.value = '';
+        }
+      });
+      document.getElementById('resetExtrasBtn').addEventListener('click', function () {
+        state.extras = 0;
+        state.extrasItems = [];
+        soundClick();
+        render();
+        renderCurrentExtras();
+        showToast('已清除所有附加項目');
+      });
+
+      // 歷史紀錄 Modal
+      document.getElementById('openHistoryBtn').addEventListener('click', function () {
+        soundClick();
+        renderHistoryList();
+        openModal('historyModal');
+      });
+      document.getElementById('clearHistoryBtn').addEventListener('click', function () {
+        state.history = [];
+        saveState();
+        renderHistoryList();
+        render();
+        soundClick();
+        showToast('已清除所有紀錄');
+      });
+
+      // 關閉 Modal 按鈕與點擊背景
+      document.querySelectorAll('[data-close]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          soundClick();
+          closeModal(btn.getAttribute('data-close'));
+        });
+      });
+      ['rateModal', 'extraModal', 'receiptModal', 'historyModal', 'currencyModal'].forEach(function (id) {
+        document.getElementById(id).addEventListener('click', function (e) {
+          if (e.target.id === id) closeModal(id);
+        });
+      });
+
+      // 初始化
+      loadState();
+      render();
+    })();
+  </script>
+</body>
+</html>
